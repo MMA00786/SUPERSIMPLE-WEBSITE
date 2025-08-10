@@ -1,0 +1,354 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Smart Unit Converter — Lite</title>
+  <style>
+    :root{
+      --bg:#0f172a; --card:#0b1220; --accent:#f59e0b; --muted:#94a3b8; --glass: rgba(255,255,255,0.04);
+      --radius:12px; --maxw:980px; --pad:18px;
+    }
+    *{box-sizing:border-box}
+    body{margin:0;font-family:Inter,system-ui,Segoe UI,Roboto,'Helvetica Neue',Arial;background:linear-gradient(180deg,#061021 0%, #071428 60%);color:#e6eef8;display:flex;align-items:center;justify-content:center;min-height:100vh;padding:22px}
+    .container{width:100%;max-width:var(--maxw)}
+    header{display:flex;align-items:center;gap:16px;margin-bottom:18px}
+    header h1{font-size:20px;margin:0}
+    .card{background:linear-gradient(180deg,var(--card), #071522);border-radius:var(--radius);padding:var(--pad);box-shadow:0 6px 30px rgba(2,6,23,0.7);}
+
+    .grid{display:grid;grid-template-columns:1fr 360px;gap:18px}
+    @media (max-width:880px){.grid{grid-template-columns:1fr} .right-col{order:2}}
+
+    .controls{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px}
+    select,input[type=number]{padding:10px;border-radius:10px;border:1px solid rgba(255,255,255,0.04);background:var(--glass);color:inherit;font-size:14px}
+    input[type=number]{width:160px}
+    .big-input{display:flex;gap:8px;align-items:center}
+    .btn{background:transparent;border:1px solid rgba(255,255,255,0.06);padding:9px 12px;border-radius:10px;color:var(--muted);cursor:pointer}
+    .btn.primary{background:linear-gradient(90deg,var(--accent),#fb923c);color:#041022;border:none}
+    .result{margin-top:12px;padding:14px;border-radius:10px;background:rgba(255,255,255,0.02);font-size:18px}
+    .small{font-size:13px;color:var(--muted)}
+
+    .history{margin-top:12px;max-height:340px;overflow:auto;padding-right:6px}
+    .hist-item{padding:10px;border-radius:8px;background:rgba(255,255,255,0.02);margin-bottom:8px;display:flex;justify-content:space-between;gap:8px}
+    .hist-item code{font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, monospace;color:#cbd5e1}
+
+    .right{padding-left:12px}
+    .panel h3{margin:0 0 8px 0}
+    footer{margin-top:12px;color:var(--muted);font-size:13px}
+
+    .tools{display:flex;gap:8px;flex-wrap:wrap}
+    label .hint{display:block;font-size:12px;color:var(--muted);margin-top:6px}
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>Smart Unit Converter — Lite</h1>
+      <div class="small">Instant, client-side, mobile-friendly. Includes history, copy, and CSV export.</div>
+    </header>
+
+    <div class="card">
+      <div class="grid">
+        <div class="left-col">
+          <div class="controls">
+            <label>
+              Category
+              <select id="category">
+                <option value="length">Length</option>
+                <option value="weight">Weight</option>
+                <option value="volume">Volume</option>
+                <option value="temperature">Temperature</option>
+                <option value="cooking">Cooking (vol↔wt)</option>
+              </select>
+            </label>
+
+            <label>
+              From
+              <select id="unitFrom"></select>
+            </label>
+
+            <label>
+              To
+              <select id="unitTo"></select>
+            </label>
+
+            <button id="swap" title="Swap units" class="btn">⇄</button>
+          </div>
+
+          <div class="big-input">
+            <input id="value" type="number" step="any" placeholder="Enter value" aria-label="value to convert">
+            <button id="convert" class="btn primary">Convert</button>
+            <button id="copy" class="btn">Copy Result</button>
+          </div>
+
+          <div class="result" id="resultBox">Result will appear here</div>
+          <div class="small">Precision: <input id="precision" type="number" value="4" min="0" max="12" style="width:60px;display:inline-block"> decimals</div>
+
+          <div class="history" id="history"></div>
+
+          <div style="margin-top:10px;display:flex;gap:8px">
+            <button id="addHist" class="btn">Add to History</button>
+            <button id="clearHist" class="btn">Clear History</button>
+            <button id="exportCSV" class="btn">Export CSV</button>
+          </div>
+        </div>
+
+        <aside class="right-col right">
+          <div class="panel">
+            <h3>Quick Tips</h3>
+            <ul class="small">
+              <li>Use the category selector to switch conversion families.</li>
+              <li>Cooking converts between cups and grams for common ingredients (choose ingredient).</li>
+              <li>History persists in your browser localStorage.</li>
+            </ul>
+          </div>
+
+          <div style="height:18px"></div>
+
+          <div class="panel">
+            <h3>Ingredient (for cooking)</h3>
+            <label>
+              <select id="ingredient">
+                <option value="all-purpose-flour">All-purpose flour (1 cup = 125 g)</option>
+                <option value="granulated-sugar">Granulated sugar (1 cup = 200 g)</option>
+                <option value="butter">Butter (1 cup = 227 g)</option>
+                <option value="water">Water (1 cup = 236.588 g)</option>
+                <option value="milk">Milk (1 cup = 245 g)</option>
+              </select>
+            </label>
+
+            <div class="small" style="margin-top:8px">Tip: densities are approximate — show as guidance for recipes.</div>
+          </div>
+
+          <div style="height:18px"></div>
+
+          <div class="panel">
+            <h3>Tools</h3>
+            <div class="tools">
+              <button id="shareLink" class="btn">Copy Share Link</button>
+              <button id="reset" class="btn">Reset</button>
+            </div>
+          </div>
+
+        </aside>
+      </div>
+
+      <footer>Built with plain HTML/JS. Want a React version or API? Ask and I’ll generate it.</footer>
+    </div>
+  </div>
+
+<script>
+// --- conversion data ---
+const UNITS = {
+  length: {
+    base:'m',
+    units:{
+      m: {name:'meter', factor:1},
+      km:{name:'kilometer', factor:1000},
+      cm:{name:'centimeter', factor:0.01},
+      mm:{name:'millimeter', factor:0.001},
+      ft:{name:'foot', factor:0.3048},
+      in:{name:'inch', factor:0.0254},
+      yd:{name:'yard', factor:0.9144},
+      mi:{name:'mile', factor:1609.344}
+    }
+  },
+  weight: {
+    base:'kg',
+    units:{
+      kg:{name:'kilogram', factor:1},
+      g:{name:'gram', factor:0.001},
+      lb:{name:'pound', factor:0.45359237},
+      oz:{name:'ounce', factor:0.0283495231}
+    }
+  },
+  volume:{
+    base:'l',
+    units:{
+      l:{name:'liter', factor:1},
+      ml:{name:'milliliter', factor:0.001},
+      cup_us:{name:'cup (US)', factor:0.2365882365},
+      tbsp:{name:'tablespoon', factor:0.0147867648},
+      tsp:{name:'teaspoon', factor:0.00492892159},
+      gal_us:{name:'gallon (US)', factor:3.785411784}
+    }
+  }
+};
+
+const INGREDIENTS = {
+  'all-purpose-flour': {name:'All-purpose flour', cup_grams:125},
+  'granulated-sugar': {name:'Granulated sugar', cup_grams:200},
+  'butter': {name:'Butter', cup_grams:227},
+  'water': {name:'Water', cup_grams:236.588},
+  'milk': {name:'Milk', cup_grams:245}
+};
+
+// --- helpers ---
+function $(id){return document.getElementById(id)}
+
+function populateUnits(category){
+  const from = $('unitFrom'); const to = $('unitTo');
+  from.innerHTML=''; to.innerHTML='';
+  if(category==='temperature'){
+    ['C','F','K'].forEach(u=>{from.appendChild(new Option(u,u)); to.appendChild(new Option(u,u));});
+    return;
+  }
+  if(category==='cooking'){
+    // cooking uses volume units and grams
+    const vol = UNITS.volume.units;
+    Object.keys(vol).forEach(k=>{from.appendChild(new Option(vol[k].name, k)); to.appendChild(new Option(vol[k].name, k));});
+    to.appendChild(new Option('grams','grams'));
+    return;
+  }
+
+  const list = UNITS[category].units;
+  Object.keys(list).forEach(k=>{from.appendChild(new Option(list[k].name+' ('+k+')', k)); to.appendChild(new Option(list[k].name+' ('+k+')', k));});
+}
+
+function convertValue(cat, val, from, to, ingredientKey){
+  if(isNaN(val)) return NaN;
+  if(cat==='temperature'){
+    // Celsius (C), Fahrenheit (F), Kelvin (K)
+    if(from===to) return val;
+    let c;
+    if(from==='C') c = val;
+    if(from==='F') c = (val - 32) * (5/9);
+    if(from==='K') c = val - 273.15;
+    if(to==='C') return c;
+    if(to==='F') return (c * 9/5) + 32;
+    if(to==='K') return c + 273.15;
+  }
+
+  if(cat==='cooking'){
+    // from may be volume key; to can be volume or 'grams'
+    // convert from source volume to liters then to grams using density
+    const vol = UNITS.volume.units[from];
+    if(!vol) return NaN;
+    const liters = val * vol.factor; // liters
+    if(to==='grams'){
+      const ing = INGREDIENTS[ingredientKey] || INGREDIENTS['water'];
+      const gramsPerLiter = ing.cup_grams / (UNITS.volume.units['cup_us'].factor * 1000); // careful: cup_grams per cup -> grams per liter? simplified below
+      // simpler: cup -> grams, so liters -> cups -> grams
+      const cups = liters / UNITS.volume.units['cup_us'].factor;
+      return cups * ing.cup_grams;
+    } else {
+      const dest = UNITS.volume.units[to];
+      if(!dest) return NaN;
+      // liters -> dest
+      return liters / dest.factor;
+    }
+  }
+
+  // general units with base factors
+  const group = UNITS[cat];
+  const units = group.units;
+  const baseFrom = units[from].factor; // in base units
+  const baseTo = units[to].factor;
+  const valueInBase = val * baseFrom; // convert to base
+  return valueInBase / baseTo;
+}
+
+// --- UI wiring ---
+const category = $('category'); const unitFrom = $('unitFrom'); const unitTo = $('unitTo'); const valueInput = $('value'); const resultBox = $('resultBox'); const precisionInput = $('precision'); const ingredientSel = $('ingredient');
+
+function updateUnits(){
+  populateUnits(category.value);
+}
+
+category.addEventListener('change', ()=>{
+  updateUnits();
+  updateResult();
+});
+
+function getPrecision(){const p = parseInt(precisionInput.value,10); return isNaN(p)?4:p;}
+
+function formatNumber(n){
+  if(!isFinite(n)) return '—';
+  const p = getPrecision();
+  // trim trailing zeros
+  return parseFloat(n.toFixed(p)).toString();
+}
+
+function updateResult(){
+  const val = parseFloat(valueInput.value);
+  const cat = category.value; const from = unitFrom.value; const to = unitTo.value; const ing = ingredientSel.value;
+  if(valueInput.value===''){
+    resultBox.textContent = 'Enter a value and press Convert.'; return;
+  }
+  const raw = convertValue(cat, val, from, to, ing);
+  resultBox.textContent = isNaN(raw) ? 'Conversion not available' : `${formatNumber(raw)} ${to}${cat==='cooking' && to==='grams' ? ' g' : ''}`;
+}
+
+$('convert').addEventListener('click', updateResult);
+valueInput.addEventListener('keydown', (e)=>{ if(e.key==='Enter') updateResult(); });
+
+$('swap').addEventListener('click', ()=>{
+  const a = unitFrom.value; const b = unitTo.value; unitFrom.value=b; unitTo.value=a; updateResult();
+});
+
+$('copy').addEventListener('click', ()=>{
+  const t = resultBox.textContent; navigator.clipboard.writeText(t).then(()=>alert('Result copied to clipboard')); });
+
+// history functions
+function loadHistory(){
+  const raw = localStorage.getItem('uc_history_v1');
+  try{ return raw ? JSON.parse(raw) : []; } catch(e){return []}
+}
+function saveHistory(arr){ localStorage.setItem('uc_history_v1', JSON.stringify(arr)); }
+
+function renderHistory(){
+  const hist = loadHistory(); const container = $('history'); container.innerHTML='';
+  if(hist.length===0){ container.innerHTML='<div class="small">No history yet. Add conversions you want to keep.</div>'; return; }
+  hist.slice().reverse().forEach((h,i)=>{
+    const d = document.createElement('div'); d.className='hist-item';
+    const left = document.createElement('div'); left.innerHTML=`<div><strong>${h.display}</strong></div><div class="small">${h.timestamp}</div>`;
+    const right = document.createElement('div'); right.innerHTML=`<button class=btn data-i=${i}>Copy</button>`;
+    d.appendChild(left); d.appendChild(right);
+    container.appendChild(d);
+  });
+  // attach copy handlers
+  container.querySelectorAll('button.btn').forEach(b=>b.addEventListener('click', (ev)=>{
+    const idx = parseInt(ev.currentTarget.getAttribute('data-i'),10);
+    const arr = loadHistory(); const item = arr[idx]; if(!item) return; navigator.clipboard.writeText(item.display).then(()=>alert('Copied')); 
+  }));
+}
+
+$('addHist').addEventListener('click', ()=>{
+  const display = resultBox.textContent || '—';
+  const entry = {display, timestamp: (new Date()).toLocaleString()};
+  const arr = loadHistory(); arr.push(entry); saveHistory(arr); renderHistory();
+});
+
+$('clearHist').addEventListener('click', ()=>{ if(confirm('Clear history?')){ saveHistory([]); renderHistory(); }});
+
+$('exportCSV').addEventListener('click', ()=>{
+  const arr = loadHistory(); if(arr.length===0){ alert('No history to export'); return; }
+  let csv = 'timestamp,display\n'; arr.forEach(r=>{csv += `"${r.timestamp}","${r.display.replace(/"/g,'""')}"\n`;});
+  const blob = new Blob([csv], {type:'text/csv'}); const url = URL.createObjectURL(blob);
+  const a = document.createElement('a'); a.href=url; a.download='converter-history.csv'; document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url);
+});
+
+$('shareLink').addEventListener('click', ()=>{
+  // encode current state in URL
+  const params = new URLSearchParams(); params.set('cat', category.value); params.set('from', unitFrom.value); params.set('to', unitTo.value); params.set('v', valueInput.value); params.set('ing', ingredientSel.value);
+  const url = `${location.origin}${location.pathname}?${params.toString()}`;
+  navigator.clipboard.writeText(url).then(()=>alert('Share link copied'));
+});
+
+$('reset').addEventListener('click', ()=>{
+  category.value='length'; updateUnits(); valueInput.value=''; unitFrom.selectedIndex=0; unitTo.selectedIndex=1; resultBox.textContent='Result will appear here'; renderHistory(); });
+
+// on load
+(function init(){
+  updateUnits();
+  // try read URL params
+  const urlp = new URLSearchParams(location.search);
+  const cat = urlp.get('cat'); if(cat) category.value=cat;
+  updateUnits();
+  const from = urlp.get('from'); const to = urlp.get('to'); const v = urlp.get('v'); const ing = urlp.get('ing');
+  if(from) unitFrom.value=from; if(to) unitTo.value=to; if(v) valueInput.value=v; if(ing) ingredientSel.value=ing;
+  renderHistory();
+})();
+</script>
+</body>
+</html>
